@@ -1569,6 +1569,25 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
         }
     }
 
+    /// Whether the view shows its own overlay scroller. Set this to `false` in
+    /// a host that draws one itself: see ``scrollerDidChange(isEnabled:position:thumbSize:)``
+    /// and ``scroll(toPosition:)``.
+    public var showsOverlayScroller = true {
+        didSet {
+            if !showsOverlayScroller, scroller != nil, scrollerStyle == .overlay {
+                hideOverlayScroller(animated: false)
+            }
+        }
+    }
+
+    /// Called on the main thread, at most once per frame, when the position or
+    /// the size of the visible part may have changed. The default does nothing.
+    /// - Parameters:
+    ///   - isEnabled: whether there is anything to scroll.
+    ///   - position: from 0 at the top of the scrollback to 1 at its end.
+    ///   - thumbSize: the visible part of all lines, from 0 to 1.
+    open func scrollerDidChange(isEnabled: Bool, position: Double, thumbSize: CGFloat) {}
+
     func getScrollerFrame() -> CGRect {
         let width = reservedScrollerWidth
         return NSRect(x: bounds.maxX - width, y: 0, width: width, height: bounds.height)
@@ -1831,11 +1850,15 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
         if !state.isEnabled, scrollerStyle == .overlay {
             hideOverlayScroller(animated: false)
         }
+        scrollerDidChange(
+            isEnabled: state.isEnabled,
+            position: state.doubleValue,
+            thumbSize: state.knobProportion)
     }
 
     /// Shows the overlay scroller and restarts its fade delay.
     func showOverlayScroller() {
-        guard scrollerStyle == .overlay, scroller.isEnabled else { return }
+        guard showsOverlayScroller, scrollerStyle == .overlay, scroller.isEnabled else { return }
         overlayScrollerHideTimer?.invalidate()
         overlayScrollerFadeGeneration += 1
         scroller.isHidden = false
